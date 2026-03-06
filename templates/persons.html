@@ -1,0 +1,88 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="container">
+    <div class="card bg-white shadow-sm overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="bg-light text-muted small">
+                    <tr>
+                        <th class="ps-4 py-3">人员姓名</th>
+                        <th>本人手机</th>
+                        <th>风险评级</th>
+                        <th>配偶信息</th>
+                        <th class="text-center">操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in persons %}
+                    <tr>
+                        <td class="ps-4">
+                            <div class="d-flex align-items-center">
+                                <div class="bg-primary text-white rounded-3 d-flex justify-content-center align-items-center me-3" style="width:40px;height:40px;">{{ p.name[0] }}</div>
+                                <div>
+                                    <div class="fw-bold">{{ p.name }}</div>
+                                    <div class="text-muted small" style="font-size: 0.7rem;">{{ p.id_number }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="fw-500">{{ p.phone_number or '--' }}</td>
+                        <td>
+                            {% set color = 'danger' if p.risk_level=='高' else ('warning' if p.risk_level=='中' else 'success') %}
+                            <span class="badge bg-{{color}} bg-opacity-10 text-{{color}} px-3 py-2 rounded-pill">
+                                {{ p.risk_level }}风险 ({{ p.risk_score }})
+                            </span>
+                        </td>
+                        <td class="small">
+                            {% if p.spouse_name %}{{ p.spouse_name }} ({{ p.spouse_phone }}){% else %}--{% endif %}
+                        </td>
+                        <td class="text-center">
+                            <button class="btn btn-sm btn-light border px-3" data-bs-toggle="modal" data-bs-target="#m{{ loop.index }}">完善资料</button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% for p in persons %}
+<div class="modal fade" id="m{{ loop.index }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form action="/persons" method="post" class="modal-content shadow-lg border-0" style="border-radius: 25px;">
+            <div class="modal-body p-4 p-md-5">
+                <h5 class="fw-bold mb-4 text-center">档案维护</h5>
+                <input type="hidden" name="id_num" value="{{ p.id_number }}">
+
+                <div class="mb-3">
+                    <label class="form-label small text-muted">姓名</label>
+                    <input type="text" name="name" class="form-control form-control-lg" value="{{ p.name }}" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-muted">本人手机号</label>
+                    <input type="tel" name="phone" class="form-control" value="{{ p.phone_number or '' }}">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-muted">详细住址</label>
+                    <input type="text" name="address" class="form-control" value="{{ p.address or '' }}">
+                </div>
+
+                <hr class="my-4 text-muted opacity-20">
+                <div class="row g-2">
+                    <div class="col-6 mb-3">
+                        <label class="form-label small text-muted">配偶姓名</label>
+                        <input type="text" name="s_name" class="form-control" value="{{ p.spouse_name or '' }}">
+                    </div>
+                    <div class="col-6 mb-3">
+                        <label class="form-label small text-muted">配偶手机号</label>
+                        <input type="tel" name="s_phone" class="form-control" value="{{ p.spouse_phone or '' }}">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 shadow mt-3">保存档案信息</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}

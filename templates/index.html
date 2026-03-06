@@ -1,0 +1,180 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="container">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card p-4 border-0 shadow-sm" style="border-radius: 20px; background: #fff;">
+                <div class="d-flex align-items-center mb-3">
+                    <div class="bg-primary bg-opacity-10 p-2 rounded-3 me-3">
+                        <span class="fs-4">📊</span>
+                    </div>
+                    <h5 class="fw-bold mb-0">系统态势自动综述</h5>
+                </div>
+                <div class="row">
+                    <div class="col-md-8">
+                        <p class="text-secondary mb-2" style="font-size: 1.05rem; line-height: 1.6;">
+                            {{ summary_text | safe }}
+                        </p>
+                        <p class="mb-0" style="font-size: 1.05rem; line-height: 1.6;">
+                            {{ analysis_desc | safe }}
+                        </p>
+                    </div>
+                    <div class="col-md-4 border-start d-flex flex-column justify-content-center ps-4">
+                        <div class="small text-muted mb-1">系统置信度</div>
+                        <div class="progress mb-3" style="height: 8px; border-radius: 4px;">
+                            <div class="progress-bar bg-success" style="width: 95%"></div>
+                        </div>
+                        <div class="small text-muted">算法引擎：Multi-Device Heuristic V4</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-5">
+            <div class="card p-4 h-100 bg-white border-0 shadow-sm" style="border-radius: 20px;">
+                <h6 class="fw-bold mb-4 text-muted small text-uppercase">各级风险占比</h6>
+                <div id="mainChart" style="height: 250px;"></div>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="d-flex flex-column gap-4 h-100">
+                <div class="card p-3 flex-fill bg-white border-0 shadow-sm" style="border-radius: 20px;">
+                    <div class="small text-muted">监控总人数</div>
+                    <div class="h2 fw-bold text-dark mt-1">{{ total_p }} <small class="fs-6 text-muted fw-normal">人</small></div>
+                </div>
+                <div class="card p-3 flex-fill bg-white border-0 shadow-sm border-start border-danger border-4" style="border-radius: 20px;">
+                    <div class="small text-muted">高危人数</div>
+                    <div class="h2 fw-bold text-danger mt-1">{{ stats.get('高', 0) }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-4 h-100 text-white shadow-lg border-0"
+                 style="background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); border-radius: 20px;">
+                <h6 class="fw-bold opacity-75 mb-3">数据同步终端</h6>
+
+                <form action="/upload" method="post" enctype="multipart/form-data" id="uploadForm">
+                    <input type="file" name="file" id="fileInput" accept=".csv" hidden>
+
+                    <label for="fileInput" class="upload-area mb-3" id="dropZone">
+                        <div class="text-center">
+                            <div class="upload-icon mb-2">📂</div>
+                            <div class="fw-bold small">点击或选择 CSV 文件</div>
+                            <div class="extra-small opacity-50">支持告警流水数据导入</div>
+                        </div>
+                    </label>
+
+                    <div id="filePreview" class="bg-white bg-opacity-10 rounded-3 p-3 mb-3 d-none">
+                        <div class="d-flex align-items-center">
+                            <div class="me-3 fs-3">📄</div>
+                            <div class="overflow-hidden">
+                                <div id="fileName" class="fw-bold small text-truncate">文件名.csv</div>
+                                <div id="fileSize" class="extra-small opacity-75">0 KB</div>
+                            </div>
+                            <button type="button" class="btn-close btn-close-white ms-auto" style="font-size: 0.6rem;" onclick="resetUpload()"></button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="submitBtn" class="btn btn-light w-100 fw-bold text-primary py-2 rounded-3 shadow-sm d-none">
+                        开始分析并导入
+                    </button>
+                </form>
+
+                {% with msgs = get_flashed_messages() %}
+                    {% if msgs %}
+                    <div class="mt-3 p-2 bg-success bg-opacity-20 rounded-2 small text-center">
+                        ✅ {{ msgs[0] }}
+                    </div>
+                    {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    /* 上传区域专有样式 */
+    .upload-area {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 2px dashed rgba(255, 255, 255, 0.3);
+        border-radius: 15px;
+        height: 140px;
+        cursor: pointer;
+        transition: all 0.3s ease;
+    }
+    .upload-area:hover {
+        background: rgba(255, 255, 255, 0.1);
+        border-color: rgba(255, 255, 255, 0.8);
+    }
+    .upload-icon {
+        font-size: 2rem;
+        transition: transform 0.3s ease;
+    }
+    .upload-area:hover .upload-icon {
+        transform: translateY(-5px);
+    }
+    .extra-small { font-size: 0.7rem; }
+</style>
+
+<script>
+    const fileInput = document.getElementById('fileInput');
+    const filePreview = document.getElementById('filePreview');
+    const fileName = document.getElementById('fileName');
+    const fileSize = document.getElementById('fileSize');
+    const dropZone = document.getElementById('dropZone');
+    const submitBtn = document.getElementById('submitBtn');
+
+    // 监听文件选择
+    fileInput.addEventListener('change', function() {
+        if (this.files && this.files[0]) {
+            const file = this.files[0];
+            fileName.textContent = file.name;
+            fileSize.textContent = (file.size / 1024).toFixed(2) + ' KB';
+
+            // 切换 UI 状态
+            filePreview.classList.remove('d-none');
+            dropZone.classList.add('d-none');
+            submitBtn.classList.remove('d-none');
+        }
+    });
+
+    // 重置上传
+    function resetUpload() {
+        fileInput.value = '';
+        filePreview.classList.add('d-none');
+        dropZone.classList.remove('d-none');
+        submitBtn.classList.add('d-none');
+    }
+
+    // 提交按钮加载态
+    document.getElementById('uploadForm').onsubmit = function() {
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>正在解析中...';
+        submitBtn.classList.add('disabled');
+    };
+
+    // ECharts 初始化保持不变
+    var chart = echarts.init(document.getElementById('mainChart'));
+    chart.setOption({
+        tooltip: { trigger: 'item', padding: 10, borderRadius: 10 },
+        legend: { bottom: '0', icon: 'circle' },
+        color: ['#10b981', '#f59e0b', '#ef4444'],
+        series: [{
+            name: '风险分布', type: 'pie', radius: ['60%', '85%'],
+            avoidLabelOverlap: false,
+            itemStyle: { borderRadius: 8, borderColor: '#fff', borderWidth: 2 },
+            label: { show: false },
+            data: [
+                { value: {{ stats.get('低', 0) }}, name: '低风险' },
+                { value: {{ stats.get('中', 0) }}, name: '中风险' },
+                { value: {{ stats.get('高', 0) }}, name: '高风险' }
+            ]
+        }]
+    });
+</script>
+{% endblock %}
