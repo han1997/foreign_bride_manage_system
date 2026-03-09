@@ -1,7 +1,23 @@
 {% extends 'layout.html' %}
 {% block content %}
 <div class="container">
-    <div class="card bg-white shadow-sm overflow-hidden">
+    <div class="row mb-4 align-items-end">
+        <div class="col-md-4">
+            <h4 class="fw-bold mb-1">人员档案中心</h4>
+            <p class="text-muted small mb-0">共检索到 {{ persons|length }} 条记录</p>
+        </div>
+        <div class="col-md-8">
+            <form action="/persons" method="GET" class="d-flex justify-content-end gap-2">
+                <input type="text" name="q" class="form-control shadow-none border-0 px-3"
+                       placeholder="输入姓名/证件号/手机号..." value="{{ search_q }}"
+                       style="border-radius: 12px; max-width: 350px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.05)!important;">
+                <button type="submit" class="btn btn-primary px-4 rounded-3">🔍 搜索</button>
+                {% if search_q %}<a href="/persons" class="btn btn-light border rounded-3">清空</a>{% endif %}
+            </form>
+        </div>
+    </div>
+
+    <div class="card bg-white shadow-sm border-0" style="border-radius: 20px; overflow: hidden;">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="bg-light text-muted small">
@@ -10,7 +26,7 @@
                         <th>本人手机</th>
                         <th>风险评级</th>
                         <th>配偶信息</th>
-                        <th class="text-center">操作</th>
+                        <th class="text-center">管理</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -18,28 +34,24 @@
                     <tr>
                         <td class="ps-4">
                             <div class="d-flex align-items-center">
-                                <div class="bg-primary text-white rounded-3 d-flex justify-content-center align-items-center me-3" style="width:40px;height:40px;">{{ p.name[0] }}</div>
-                                <div>
-                                    <div class="fw-bold">{{ p.name }}</div>
-                                    <div class="text-muted small" style="font-size: 0.7rem;">{{ p.id_number }}</div>
-                                </div>
+                                <div class="bg-primary bg-opacity-10 text-primary rounded-3 d-flex justify-content-center align-items-center me-3" style="width:38px;height:38px;font-weight:bold;">{{ p.name[0] }}</div>
+                                <div><div class="fw-bold">{{ p.name }}</div><div class="text-muted extra-small" style="font-size:0.75rem;">{{ p.id_number }}</div></div>
                             </div>
                         </td>
-                        <td class="fw-500">{{ p.phone_number or '--' }}</td>
+                        <td>{{ p.phone_number or '--' }}</td>
                         <td>
-                            {% set color = 'danger' if p.risk_level=='高' else ('warning' if p.risk_level=='中' else 'success') %}
-                            <span class="badge bg-{{color}} bg-opacity-10 text-{{color}} px-3 py-2 rounded-pill">
-                                {{ p.risk_level }}风险 ({{ p.risk_score }})
+                            {% set clr = 'danger' if p.risk_level=='高' else ('warning' if p.risk_level=='中' else 'success') %}
+                            <span class="badge bg-{{clr}} bg-opacity-10 text-{{clr}} px-3 py-2 rounded-pill">
+                                {{ p.risk_level }} ({{ p.risk_score }})
                             </span>
                         </td>
-                        <td class="small">
-                            {% if p.spouse_name %}{{ p.spouse_name }} ({{ p.spouse_phone }}){% else %}--{% endif %}
-                        </td>
-                        <td class="text-center">
-                            <button class="btn btn-sm btn-light border px-3" data-bs-toggle="modal" data-bs-target="#m{{ loop.index }}">完善资料</button>
-                        </td>
+                        <td class="small text-muted">{% if p.spouse_name %}{{ p.spouse_name }} / {{ p.spouse_phone }}{% else %}--{% endif %}</td>
+                        <td class="text-center"><button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#m{{ loop.index }}">编辑档案</button></td>
                     </tr>
                     {% endfor %}
+                    {% if not persons %}
+                    <tr><td colspan="5" class="text-center py-5 text-muted">📭 未找到匹配人员</td></tr>
+                    {% endif %}
                 </tbody>
             </table>
         </div>
@@ -49,37 +61,24 @@
 {% for p in persons %}
 <div class="modal fade" id="m{{ loop.index }}" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-        <form action="/persons" method="post" class="modal-content shadow-lg border-0" style="border-radius: 25px;">
+        <form action="/persons" method="post" class="modal-content border-0 shadow-lg" style="border-radius: 25px;">
             <div class="modal-body p-4 p-md-5">
-                <h5 class="fw-bold mb-4 text-center">档案维护</h5>
+                <h5 class="fw-bold mb-4">档案维护：{{ p.name }}</h5>
                 <input type="hidden" name="id_num" value="{{ p.id_number }}">
-
-                <div class="mb-3">
-                    <label class="form-label small text-muted">姓名</label>
-                    <input type="text" name="name" class="form-control form-control-lg" value="{{ p.name }}" required>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small text-muted">本人手机号</label>
-                    <input type="tel" name="phone" class="form-control" value="{{ p.phone_number or '' }}">
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small text-muted">详细住址</label>
-                    <input type="text" name="address" class="form-control" value="{{ p.address or '' }}">
-                </div>
-
-                <hr class="my-4 text-muted opacity-20">
-                <div class="row g-2">
-                    <div class="col-6 mb-3">
-                        <label class="form-label small text-muted">配偶姓名</label>
-                        <input type="text" name="s_name" class="form-control" value="{{ p.spouse_name or '' }}">
-                    </div>
-                    <div class="col-6 mb-3">
-                        <label class="form-label small text-muted">配偶手机号</label>
-                        <input type="tel" name="s_phone" class="form-control" value="{{ p.spouse_phone or '' }}">
+                <div class="mb-3"><label class="form-label small text-muted">姓名与本人手机</label>
+                    <div class="row g-2">
+                        <div class="col-6"><input type="text" name="name" class="form-control" value="{{ p.name }}" required></div>
+                        <div class="col-6"><input type="tel" name="phone" class="form-control" value="{{ p.phone_number or '' }}" placeholder="手机号"></div>
                     </div>
                 </div>
-
-                <button type="submit" class="btn btn-primary btn-lg w-100 shadow mt-3">保存档案信息</button>
+                <div class="mb-4"><label class="form-label small text-muted">详细住址</label><input type="text" name="address" class="form-control" value="{{ p.address or '' }}"></div>
+                <hr><div class="mb-3"><label class="form-label small text-muted">配偶姓名与联系方式</label>
+                    <div class="row g-2">
+                        <div class="col-6"><input type="text" name="s_name" class="form-control" value="{{ p.spouse_name or '' }}" placeholder="配偶姓名"></div>
+                        <div class="col-6"><input type="tel" name="s_phone" class="form-control" value="{{ p.spouse_phone or '' }}" placeholder="配偶手机"></div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-lg w-100 mt-3 shadow rounded-3">保存更新</button>
             </div>
         </form>
     </div>

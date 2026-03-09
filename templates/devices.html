@@ -1,0 +1,45 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-end mb-4">
+        <div><h4 class="fw-bold mb-1">采集终端台账</h4><p class="text-muted small mb-0">基于流水自动识别的物理位置对应表</p></div>
+        <form action="/devices" method="GET" class="d-flex gap-2">
+            <input type="text" name="q" class="form-control border-0 shadow-sm px-3"
+                   placeholder="搜索编码或位置..." value="{{ search_q }}" style="border-radius: 12px; width: 260px;">
+            <button class="btn btn-primary rounded-3 px-3" type="submit">🔍</button>
+        </form>
+    </div>
+
+    <div class="card border-0 shadow-sm" style="border-radius: 20px; overflow: hidden;">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="bg-light text-muted small"><tr><th class="ps-4 py-3">序号</th><th>设备编码</th><th>部署物理位置</th><th class="text-center">操作</th></tr></thead>
+            <tbody>
+                {% for d in devices %}
+                <tr>
+                    <td class="ps-4 text-muted small">{{ loop.index }}</td>
+                    <td><code class="fw-bold text-primary">{{ d.device_code }}</code></td>
+                    <td>{{ d.location or '待标注' }}</td>
+                    <td class="text-center"><button class="btn btn-sm btn-outline-primary rounded-pill px-4" data-bs-toggle="modal" data-bs-target="#ed{{ loop.index }}">编辑位置</button></td>
+                </tr>
+                {% endfor %}
+                {% if not devices %}<tr><td colspan="4" class="text-center py-5 text-muted">未找到相关卡口设备</td></tr>{% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% for d in devices %}
+<div class="modal fade" id="ed{{ loop.index }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <form action="/devices" method="post" class="modal-content border-0 shadow-lg" style="border-radius: 25px;">
+            <div class="modal-body p-4">
+                <h6 class="fw-bold mb-3">更新位置：{{ d.device_code }}</h6>
+                <input type="hidden" name="code" value="{{ d.device_code }}">
+                <input type="text" name="location" class="form-control mb-4" value="{{ d.location }}" required>
+                <div class="d-grid"><button type="submit" class="btn btn-primary rounded-3">保存位置</button></div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
