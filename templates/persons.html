@@ -46,7 +46,11 @@
                             </span>
                         </td>
                         <td class="small text-muted">{% if p.spouse_name %}{{ p.spouse_name }} / {{ p.spouse_phone }}{% else %}--{% endif %}</td>
-                        <td class="text-center"><button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#m{{ loop.index }}">编辑档案</button></td>
+                        <td class="text-center">
+                            <a class="btn btn-sm btn-outline-secondary rounded-pill px-3 me-2"
+                               href="{{ url_for('trajectory', id_number=p.id_number) }}">轨迹</a>
+                            <button class="btn btn-sm btn-outline-primary rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#m{{ loop.index }}">编辑档案</button>
+                        </td>
                     </tr>
                     {% endfor %}
                     {% if not persons %}

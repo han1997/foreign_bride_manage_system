@@ -147,6 +147,120 @@ def persons():
     return render_template('persons.html', persons=res, search_q=query)
 
 
+@app.route('/trajectory')
+def trajectory():
+    id_number = request.args.get('id_number', '').strip()
+    if not id_number:
+        flash("缺少证件号参数", "warning")
+        return redirect(url_for('persons'))
+
+    exclude_raw = request.args.getlist('exclude')
+    exclude_list = []
+    seen = set()
+    for x in exclude_raw:
+        x = (x or '').strip()
+        if x and x not in seen:
+            exclude_list.append(x)
+            seen.add(x)
+
+    def build_exclude_clause(device_codes: list[str]):
+        if not device_codes:
+            return "", {}
+        placeholders = []
+        params = {}
+        for i, code in enumerate(device_codes):
+            k = f"ex{i}"
+            placeholders.append(f":{k}")
+            params[k] = code
+        return f" AND ar.device_code NOT IN ({', '.join(placeholders)})", params
+
+    def fmt_alarm_time(v):
+        if v is None:
+            return ""
+        s = str(v).strip()
+        if not s:
+            return ""
+        # 支持 sqlite 中的 TEXT 时间，统一展示为 YYYY-MM-DD HH:MM:SS
+        try:
+            dt = datetime.fromisoformat(s)
+            return dt.strftime("%Y-%m-%d %H:%M:%S")
+        except Exception:
+            for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y/%m/%d %H:%M:%S", "%Y/%m/%d %H:%M"):
+                try:
+                    dt = datetime.strptime(s, fmt)
+                    return dt.strftime("%Y-%m-%d %H:%M:%S")
+                except Exception:
+                    pass
+        return s
+
+    with engine.connect() as conn:
+        person = conn.execute(text("SELECT * FROM t_person WHERE id_number = :id"), {"id": id_number}).mappings().first()
+        if not person:
+            flash("未找到该人员", "warning")
+            return redirect(url_for('persons'))
+
+        device_list = conn.execute(text("""
+            SELECT DISTINCT ar.device_code,
+                   COALESCE(d.location, '') AS location
+            FROM t_alarm_record ar
+            LEFT JOIN t_device d ON d.device_code = ar.device_code
+            WHERE ar.id_number = :id
+            ORDER BY ar.device_code ASC
+        """), {"id": id_number}).mappings().all()
+
+        exclude_clause, exclude_params = build_exclude_clause(exclude_list)
+        params = {"id": id_number, **exclude_params}
+
+        summary_rows_raw = conn.execute(text(f"""
+            SELECT ar.device_code,
+                   COALESCE(d.location, '') AS location,
+                   COUNT(*) AS alarm_count,
+                   MIN(ar.alarm_time) AS first_time,
+                   MAX(ar.alarm_time) AS last_time
+            FROM t_alarm_record ar
+            LEFT JOIN t_device d ON d.device_code = ar.device_code
+            WHERE ar.id_number = :id
+              {exclude_clause}
+            GROUP BY ar.device_code, d.location
+            ORDER BY alarm_count DESC, ar.device_code ASC
+        """), params).mappings().all()
+
+        detail_rows_raw = conn.execute(text(f"""
+            SELECT ar.alarm_time,
+                   ar.device_code,
+                   COALESCE(d.location, '') AS location,
+                   ar.id_type
+            FROM t_alarm_record ar
+            LEFT JOIN t_device d ON d.device_code = ar.device_code
+            WHERE ar.id_number = :id
+              {exclude_clause}
+            ORDER BY ar.alarm_time ASC
+        """), params).mappings().all()
+
+    summary_rows = []
+    for r in summary_rows_raw:
+        d = dict(r)
+        d['first_time'] = fmt_alarm_time(d.get('first_time'))
+        d['last_time'] = fmt_alarm_time(d.get('last_time'))
+        summary_rows.append(d)
+
+    detail_rows = []
+    for r in detail_rows_raw:
+        d = dict(r)
+        d['alarm_time'] = fmt_alarm_time(d.get('alarm_time'))
+        detail_rows.append(d)
+
+    return render_template(
+        'trajectory.html',
+        person=person,
+        id_number=id_number,
+        device_list=device_list,
+        exclude_list=exclude_list,
+        summary_rows=summary_rows,
+        detail_rows=detail_rows,
+    )
+
+
 @app.route('/devices', methods=['GET', 'POST'])
 def devices():
     query = request.args.get('q', '').strip()
